@@ -241,15 +241,19 @@ test("catalog drops previous-account rows before shop discovery and ignores a la
   let definition;
   const pending = [];
   const selected = [];
+  const queries = [];
+  const peer = "10000000-0000-4000-8000-000000000002";
   const product = { product_id: "20000000-0000-4000-8000-000000000003", retail_price: 40 };
   const app = {
     activeShop: { shop_id: shop, currency_code: "CLP" },
     featureReady: true,
     locale: "en",
+    pendingCatalogFilter: null,
     sessionStore: { generation: 1, load: () => ({ accountFingerprint: "a".repeat(64) }) },
     sensitiveCaches: { generation: 1, register() {} },
     salesClient: {
-      async catalogPage() {
+      async catalogPage(shopId, query) {
+        queries.push({ shopId, categoryId: query.categoryId, supplierId: query.supplierId });
         return [product];
       },
       authorizedShops: () => new Promise((resolve) => pending.push(resolve)),
@@ -269,6 +273,24 @@ test("catalog drops previous-account rows before shop discovery and ignores a la
     await page.refresh(true);
     assert.equal(page.data.products[0].product_id, product.product_id);
     assert.equal(page.data.currencyCode, "CLP");
+    page.setData({ categoryFilterId: "category-a", supplierFilterId: "supplier-a" });
+    await page.refresh(true);
+    assert.deepEqual(queries.at(-1), {
+      shopId: shop,
+      categoryId: "category-a",
+      supplierId: "supplier-a",
+    });
+    app.pendingCatalogFilter = { categoryId: "pending-category-a" };
+    app.activeShop = { shop_id: peer, currency_code: "CLP" };
+    await page.refresh(true);
+    assert.deepEqual(queries.at(-1), {
+      shopId: peer,
+      categoryId: undefined,
+      supplierId: undefined,
+    });
+    assert.equal(app.pendingCatalogFilter, null);
+    assert.equal(page.data.categoryFilterId, "");
+    assert.equal(page.data.supplierFilterId, "");
     app.activeShop = null;
     app.sessionStore.generation++;
     const olderDiscovery = page.refresh(true);

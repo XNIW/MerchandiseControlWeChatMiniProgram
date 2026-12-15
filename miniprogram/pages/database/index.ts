@@ -207,12 +207,15 @@ Page({
         lastWindow.shopId !== app.activeShop?.shop_id)
     ) {
       delete holder.window;
+      app.pendingCatalogFilter = null;
       this.setData({
         canCreate: false,
         canLoadPrevious: false,
+        categoryFilterId: "",
         currencyCode: "",
         hasMore: false,
         products: [],
+        supplierFilterId: "",
       });
     }
     const shop = await this.ensureShop(sequence, sessionGeneration);
