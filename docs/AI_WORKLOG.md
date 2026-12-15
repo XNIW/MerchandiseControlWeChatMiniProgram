@@ -1073,3 +1073,10 @@ usato per ammettere una sola voce in stato terminale resta equivalente.
 `npm run verify` su Node 26.7.0 ha superato 234 test, typecheck,
 lint senza warning, build e controlli governance, privacy e segreti.
 La verifica del flusso immagini con una sessione reale resta distinta.
+
+## 2026-12-15T06:27:05Z — WECHAT-010, leggibilità del prezzo
+
+Biome e suite Node 26.7.0 confermano 234 test, typecheck e build.
+Nello screenshot DevTools del dettaglio prodotto il codice CLP era diviso tra
+due righe. Solo l'etichetta del prezzo al dettaglio usa ora l'a capo per parole;
+le altre righe conservano la gestione precedente.
