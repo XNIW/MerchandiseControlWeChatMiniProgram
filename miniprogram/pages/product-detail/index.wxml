@@ -23,7 +23,7 @@
       <view class="row"><text>{{text.itemNumber}}</text><text>{{product.item_number || text.none}}</text></view>
       <view class="row"><text>{{text.category}}</text><text>{{product.category_name || text.none}}</text></view>
       <view class="row"><text>{{text.supplier}}</text><text>{{product.supplier_name || text.none}}</text></view>
-      <view class="row"><text>{{text.retailPrice}} · {{currencyCode}}</text><text>{{product.retail_price === null ? text.none : retailPriceText}}</text></view>
+      <view class="row"><text class="price-label">{{text.retailPrice}} · {{currencyCode}}</text><text>{{product.retail_price === null ? text.none : retailPriceText}}</text></view>
       <view class="row"><text>{{text.stock}}</text><text>{{product.stock_quantity === null ? text.none : stockText}}</text></view>
       <text class="muted">{{text.updated}} · {{product.updated_at}}</text>
     </view>
