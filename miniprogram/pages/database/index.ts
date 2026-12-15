@@ -16,8 +16,18 @@ type ProductRow = CatalogProduct & {
   readonly thumbnail_url: string | null;
 };
 const app = getApp<MerchandiseControlApp>();
+const catalogPageSize = 50;
+const catalogWindowSize = 3 * catalogPageSize;
 const imageCache = new ProductImageCache(20, app.sessionStore);
 app.sensitiveCaches.register(imageCache, ["catalog", "prices"]);
+
+type CatalogCursor = Pick<CatalogProduct, "cursor_text" | "product_id" | "updated_at">;
+
+interface CatalogWindow {
+  readonly context: string;
+  readonly anchor: CatalogCursor | null;
+  readonly previous: readonly (CatalogCursor | null)[];
+}
 
 interface DatabaseRuntime {
   sequence?: number;
@@ -25,6 +35,7 @@ interface DatabaseRuntime {
   imageEpoch?: number;
   imageRetries?: Set<string>;
   unsubscribeSync: (() => boolean) | undefined;
+  window?: CatalogWindow;
 }
 
 function pageRuntime(page: unknown): DatabaseRuntime {
@@ -49,10 +60,13 @@ function cachedThumbnail(
 Page({
   data: {
     canCreate: false,
+    canLoadPrevious: false,
     categoryFilterId: "",
     currencyCode: "",
     errorMessage: "",
     featureReady: app.featureReady,
+    hasMore: false,
+    windowFull: false,
     loading: false,
     products: [] as readonly ProductRow[],
     search: "",
@@ -92,6 +106,7 @@ Page({
   },
   onUnload() {
     pageRuntime(this).mounted = false;
+    delete pageRuntime(this).window;
     pageRuntime(this).sequence = (pageRuntime(this).sequence ?? 0) + 1;
     pageRuntime(this).imageEpoch = (pageRuntime(this).imageEpoch ?? 0) + 1;
     pageRuntime(this).unsubscribeSync?.();
@@ -115,8 +130,10 @@ Page({
     }
   },
   search(event: WechatMiniprogram.Input) {
-    this.setData({ search: boundCatalogSearch(event.detail.value) });
-    const holder = this as unknown as { timer?: number };
+    const search = boundCatalogSearch(event.detail.value);
+    const holder = this as unknown as DatabaseRuntime & { timer?: number };
+    holder.sequence = (holder.sequence ?? 0) + 1;
+    this.setData({ canLoadPrevious: false, hasMore: false, loading: false, products: [], search });
     if (holder.timer !== undefined) clearTimeout(holder.timer);
     holder.timer = setTimeout(() => void this.refresh(true), 350);
   },
@@ -128,8 +145,11 @@ Page({
     if (!app.featureReady) return null;
     if (app.sessionStore.load() === null) {
       app.clearSessionContext();
+      delete pageRuntime(this).window;
       this.setData({
+        canLoadPrevious: false,
         errorMessage: this.data.text.sessionExpired,
+        hasMore: false,
         loading: false,
         products: [],
       });
@@ -145,13 +165,10 @@ Page({
     });
     return shop;
   },
-  async refresh(reset: boolean, preserveWindow = false) {
-    if (reset) {
-      pageRuntime(this).imageRetries = new Set();
-      pageRuntime(this).imageEpoch = (pageRuntime(this).imageEpoch ?? 0) + 1;
-    }
-    const sequence = (pageRuntime(this).sequence ?? 0) + 1;
-    pageRuntime(this).sequence = sequence;
+  async refresh(reset: boolean, preserveWindow = false, goBack = false) {
+    const holder = pageRuntime(this);
+    const sequence = (holder.sequence ?? 0) + 1;
+    holder.sequence = sequence;
     const shop = await this.ensureShop();
     if (!shop || !app.salesClient || pageRuntime(this).sequence !== sequence) {
       return;
@@ -175,18 +192,63 @@ Page({
       | "barcode_asc"
       | "name_asc"
       | "updated_desc";
-    const windowSize = preserveWindow ? Math.max(50, this.data.products.length) : 50;
-    let last: CatalogProduct | undefined = reset
-      ? undefined
-      : this.data.products[this.data.products.length - 1];
+    const search = this.data.search;
+    const context = JSON.stringify([
+      app.sessionStore.generation,
+      shop.shop_id,
+      search,
+      sort,
+      categoryFilterId,
+      supplierFilterId,
+    ]);
+    const window = holder.window;
+    const scopeChanged = window !== undefined && window.context !== context;
+    const restart = scopeChanged || (reset && !preserveWindow);
+    const previous = restart ? [] : (window?.previous ?? []);
+    if (goBack && previous.length === 0 && !restart) return;
+    const forward = !restart && !reset && !goBack && this.data.products.length >= catalogWindowSize;
+    const backward = !restart && goBack;
+    const replace = reset || restart || forward || backward;
+    const tail = this.data.products[this.data.products.length - 1];
+    const anchorCandidate = restart
+      ? null
+      : forward
+        ? tail
+        : backward
+          ? previous[previous.length - 1]
+          : window?.anchor;
+    const anchor: CatalogCursor | null = anchorCandidate
+      ? {
+          cursor_text: anchorCandidate.cursor_text,
+          product_id: anchorCandidate.product_id,
+          updated_at: anchorCandidate.updated_at,
+        }
+      : null;
+    const windowSize = backward
+      ? catalogWindowSize
+      : preserveWindow && !restart
+        ? Math.max(catalogPageSize, this.data.products.length)
+        : catalogPageSize;
+    const limit = replace
+      ? windowSize
+      : Math.min(windowSize, catalogWindowSize - this.data.products.length);
+    let last: CatalogCursor | null | undefined = replace ? anchor : tail;
+    if (replace) {
+      holder.imageRetries = new Set();
+      holder.imageEpoch = (holder.imageEpoch ?? 0) + 1;
+    }
     this.setData({
       errorMessage: "",
       loading: true,
-      ...(reset && !preserveWindow ? { products: [] } : {}),
+      ...(restart ? { canLoadPrevious: false, hasMore: false, products: [] } : {}),
     });
     try {
       const products: CatalogProduct[] = [];
-      while (products.length < windowSize) {
+      let hasMore = true;
+      while (products.length < limit) {
+        const pageLimit = replace
+          ? catalogPageSize
+          : Math.min(catalogPageSize, limit - products.length);
         const batch = await app.salesClient.catalogPage(shop.shop_id, {
           ...(categoryFilterId ? { categoryId: categoryFilterId } : {}),
           ...(last ? { cursorId: last.product_id } : {}),
@@ -194,8 +256,8 @@ Page({
           ...(sort !== "updated_desc" && typeof last?.cursor_text === "string"
             ? { cursorText: last.cursor_text }
             : {}),
-          limit: 50,
-          ...(this.data.search ? { search: this.data.search } : {}),
+          limit: pageLimit,
+          ...(search ? { search } : {}),
           sort,
           ...(supplierFilterId ? { supplierId: supplierFilterId } : {}),
         });
@@ -208,7 +270,10 @@ Page({
           return;
         }
         products.push(...batch);
-        if (batch.length < 50) break;
+        if (batch.length < pageLimit) {
+          hasMore = false;
+          break;
+        }
         const next = batch[batch.length - 1];
         if (!next || next.product_id === last?.product_id)
           throw new Error("catalog_cursor_invalid");
@@ -278,12 +343,42 @@ Page({
       ) {
         return;
       }
-      const ids = new Set(this.data.products.map((item) => item.product_id));
+      const existing = this.data.products;
+      if (forward && hydrated.length === 0) {
+        this.setData({ hasMore: false });
+        return;
+      }
+      if (replace) {
+        // Replacing a shorter result must discard any stale tail. Initialize only the first
+        // page before applying bounded patches for the remaining rows.
+        if (existing.length === 0 || existing.length > hydrated.length) {
+          this.setData({ products: hydrated.slice(0, catalogPageSize) });
+          this.patchProductRows(hydrated.slice(catalogPageSize), catalogPageSize);
+        } else {
+          this.patchProductRows(hydrated, 0);
+        }
+      } else {
+        const ids = new Set(existing.map((item) => item.product_id));
+        const added: ProductRow[] = [];
+        for (const row of hydrated) {
+          if (ids.has(row.product_id)) continue;
+          ids.add(row.product_id);
+          added.push(row);
+        }
+        this.patchProductRows(added, existing.length);
+      }
+      const anchors = forward
+        ? [...previous, window?.anchor ?? null]
+        : backward
+          ? previous.slice(0, -1)
+          : previous;
+      holder.window = { anchor, context, previous: anchors };
       this.setData({
-        products: reset
-          ? hydrated
-          : [...this.data.products, ...hydrated.filter((item) => !ids.has(item.product_id))],
+        canLoadPrevious: anchors.length > 0,
+        hasMore,
+        windowFull: this.data.products.length >= catalogWindowSize,
       });
+      if (forward || backward) wx.pageScrollTo({ duration: 0, selector: "#catalog-results" });
     } catch (error) {
       if (
         pageRuntime(this).sequence !== sequence ||
@@ -299,14 +394,26 @@ Page({
       }
     }
   },
+  patchProductRows(rows: readonly ProductRow[], firstIndex: number) {
+    // setData sends values across the logic/render boundary. Updating data paths keeps each
+    // transfer to one keyset page while preserving already rendered rows and scroll position.
+    for (let offset = 0; offset < rows.length; offset += catalogPageSize) {
+      const updates: Record<string, ProductRow> = {};
+      for (const [index, row] of rows.slice(offset, offset + catalogPageSize).entries()) {
+        updates[`products[${firstIndex + offset + index}]`] = row;
+      }
+      this.setData(updates);
+    }
+  },
   async imageFailed(event: WechatMiniprogram.BaseEvent) {
     const { id, version, url } = event.currentTarget.dataset;
-    const row = this.data.products.find(
+    const index = this.data.products.findIndex(
       (item) =>
         item.product_id === id &&
         item.primary_image_version_id === version &&
         item.thumbnail_url === url,
     );
+    const row = this.data.products[index];
     const shop = app.activeShop;
     if (!row || !shop || !app.imageClient || app.sessionStore.load() === null) return;
     const holder = pageRuntime(this),
@@ -316,11 +423,7 @@ Page({
     holder.imageRetries ??= new Set();
     const retries = holder.imageRetries;
     const key = `${generation}:${shop.shop_id}:${id}:${version}`;
-    this.setData({
-      products: this.data.products.map((item) =>
-        item === row ? { ...item, thumbnail_url: null } : item,
-      ),
-    });
+    this.setData({ [`products[${index}].thumbnail_url`]: null });
     if (retries.has(key)) return;
     retries.add(key);
     try {
@@ -340,19 +443,21 @@ Page({
       );
       if (image?.status !== "ready") return;
       imageCache.set(shop.shop_id, image);
-      this.setData({
-        products: this.data.products.map((item) =>
-          item.product_id === id && item.primary_image_version_id === version
-            ? { ...item, thumbnail_url: image.signedUrl }
-            : item,
-        ),
-      });
+      const currentIndex = this.data.products.findIndex(
+        (item) => item.product_id === id && item.primary_image_version_id === version,
+      );
+      if (currentIndex >= 0) {
+        this.setData({ [`products[${currentIndex}].thumbnail_url`]: image.signedUrl });
+      }
     } catch {
       // Keep the placeholder after one bounded renewal; refresh/onShow allows retry.
     }
   },
   loadMore() {
-    void this.refresh(false);
+    if (this.data.hasMore && !this.data.loading) void this.refresh(false);
+  },
+  loadPrevious() {
+    if (this.data.canLoadPrevious && !this.data.loading) void this.refresh(false, false, true);
   },
   openProduct(event: WechatMiniprogram.BaseEvent) {
     wx.navigateTo({

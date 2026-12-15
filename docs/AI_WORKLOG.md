@@ -1088,3 +1088,7 @@ risultava assente e non offriva un nuovo tentativo. La pagina distingue ora
 assenza, lettura, errore recuperabile e indisponibilità. Il retry riguarda il
 solo URL firmato. Le risposte tardive di un'altra versione o di uno scope
 cambiato non aggiornano il dettaglio. Suite locale 237/237 con Node 26.7.0.
+
+### 2026-12-15 · WECHAT-010 large catalog window
+
+A 20,000-product fixture and independent SQL oracle reproduced a cumulative Database `setData` payload above 1 MiB at 1,800 rows. The tab now keeps at most 150 visible rows, keeps lightweight keyset anchors for previous and next windows, reconciles the current window and patches at most 50 rows per renderer transfer. Thumbnail recovery patches the affected field alone. Catalog contracts, feature gates and permissions are unchanged.
