@@ -1065,3 +1065,11 @@ D02 `d4b03f91`: ingresso autentico e primo Gallery effettivo, poi FAIL del regis
 Auth12 e Auth13 ordinarie concluse22:48:15.048/22:56:55.591UTC; Auth13 `c61f2deb`, generazione25, TTL891s solo all’osservazione, actor/shop originali, Home pulita e disconnect certo. Nuovo D02 `bd0bfb47` preparato ma non ammesso: CUA restituisce Mac locked prima di Database, senza lease, SQL, SDK, Gallery o Save; lock/fence assenti e risorse trattenute0. Owner dello sblocco OS: utente, richiesta manuale inviata; dopo lo sblocco servono nuova finestra e controlli correnti, senza riutilizzare una sessione scaduta.
 
 Pending R8, D02 accettazione, D03/D06, convergenza quattro-client e misure finali restano da completare. H01: telefono dichiarato disponibile e preview TEST già generata, ma nessun esito fisico ricevuto; validità attuale del vecchio QR non attestata. WECHAT-010 resta EXECUTION; nessun DONE o rilascio pubblico.
+
+## 2026-12-15T05:13:10Z — WECHAT-010, verifica del recupero coda
+
+Biome segnalava il controllo della voce mancante in `retryExhausted`. Il controllo
+usato per ammettere una sola voce in stato terminale resta equivalente.
+`npm run verify` su Node 26.7.0 ha superato 234 test, typecheck,
+lint senza warning, build e controlli governance, privacy e segreti.
+La verifica del flusso immagini con una sessione reale resta distinta.

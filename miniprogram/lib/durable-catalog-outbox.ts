@@ -523,8 +523,7 @@ export class DurableCatalogOutbox {
     const queue = this.#load(session.accountFingerprint, shopId);
     const entry = queue.entries.find((e) => e.operationId === operationId);
     if (
-      !entry ||
-      entry.state !== "failed_terminal" ||
+      entry?.state !== "failed_terminal" ||
       entry.attempts < maximumAttempts ||
       !entry.errorCode ||
       !isAmbiguous(entry.errorCode)
