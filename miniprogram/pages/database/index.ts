@@ -27,8 +27,6 @@ interface CatalogWindow {
   readonly context: string;
   readonly anchor: CatalogCursor | null;
   readonly previous: readonly (CatalogCursor | null)[];
-  readonly sessionGeneration: number;
-  readonly shopId: string;
   readonly tail: CatalogCursor | null;
 }
 
@@ -37,6 +35,7 @@ interface DatabaseRuntime {
   mounted?: boolean;
   imageEpoch?: number;
   imageRetries?: Set<string>;
+  scope?: string;
   unsubscribeSync: (() => boolean) | undefined;
   window?: CatalogWindow;
 }
@@ -200,12 +199,9 @@ Page({
     const sequence = (holder.sequence ?? 0) + 1;
     holder.sequence = sequence;
     const sessionGeneration = app.sessionStore.generation;
-    const lastWindow = holder.window;
-    if (
-      lastWindow &&
-      (lastWindow.sessionGeneration !== sessionGeneration ||
-        lastWindow.shopId !== app.activeShop?.shop_id)
-    ) {
+    const previousScope = holder.scope;
+    holder.scope = JSON.stringify([sessionGeneration, app.activeShop?.shop_id]);
+    if (previousScope !== undefined && previousScope !== holder.scope) {
       delete holder.window;
       app.pendingCatalogFilter = null;
       this.setData({
@@ -227,6 +223,7 @@ Page({
     ) {
       return;
     }
+    holder.scope = JSON.stringify([sessionGeneration, shop.shop_id]);
     const cacheGeneration = app.sensitiveCaches.generation;
     const pendingFilter = reset ? app.pendingCatalogFilter : null;
     if (pendingFilter) {
@@ -429,8 +426,6 @@ Page({
         anchor,
         context,
         previous: anchors,
-        sessionGeneration,
-        shopId: shop.shop_id,
         tail: productCursor(last),
       };
       this.setData({

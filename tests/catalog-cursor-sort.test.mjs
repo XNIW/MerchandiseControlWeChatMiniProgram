@@ -242,6 +242,7 @@ test("catalog drops previous-account rows before shop discovery and ignores a la
   const pending = [];
   const selected = [];
   const queries = [];
+  let firstReadFails = false;
   const peer = "10000000-0000-4000-8000-000000000002";
   const product = { product_id: "20000000-0000-4000-8000-000000000003", retail_price: 40 };
   const app = {
@@ -254,6 +255,7 @@ test("catalog drops previous-account rows before shop discovery and ignores a la
     salesClient: {
       async catalogPage(shopId, query) {
         queries.push({ shopId, categoryId: query.categoryId, supplierId: query.supplierId });
+        if (firstReadFails) throw new Error("offline");
         return [product];
       },
       authorizedShops: () => new Promise((resolve) => pending.push(resolve)),
@@ -307,6 +309,22 @@ test("catalog drops previous-account rows before shop discovery and ignores a la
     assert.deepEqual(selected, []);
     assert.deepEqual(page.data.products, []);
     assert.equal(page.data.hasMore, false);
+
+    const failedPage = { ...definition, data: structuredClone(definition.data) };
+    failedPage.setData = (delta) => applyCatalogPageData(failedPage.data, delta);
+    app.activeShop = { shop_id: shop, currency_code: "CLP" };
+    app.pendingCatalogFilter = { supplierId: "failed-supplier-a" };
+    firstReadFails = true;
+    await failedPage.refresh(true);
+    assert.equal(failedPage.data.supplierFilterId, "failed-supplier-a");
+    firstReadFails = false;
+    app.activeShop = { shop_id: peer, currency_code: "CLP" };
+    await failedPage.refresh(true);
+    assert.deepEqual(queries.at(-1), {
+      shopId: peer,
+      categoryId: undefined,
+      supplierId: undefined,
+    });
   } finally {
     for (const [key, value] of Object.entries(previous)) {
       if (value === undefined) delete globalThis[key];
