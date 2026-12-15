@@ -1015,3 +1015,298 @@ D02 `d4b03f91`: ingresso autentico e primo Gallery effettivo, poi FAIL del regis
 Auth12 e Auth13 ordinarie concluse22:48:15.048/22:56:55.591UTC; Auth13 `c61f2deb`, generazione25, TTL891s solo all’osservazione, actor/shop originali, Home pulita e disconnect certo. Nuovo D02 `bd0bfb47` preparato ma non ammesso: CUA restituisce Mac locked prima di Database, senza lease, SQL, SDK, Gallery o Save; lock/fence assenti e risorse trattenute0. Owner dello sblocco OS: utente, richiesta manuale inviata; dopo lo sblocco servono nuova finestra e controlli correnti, senza riutilizzare una sessione scaduta.
 
 Pending R8, D02 accettazione, D03/D06, convergenza quattro-client e misure finali restano da completare. H01: telefono dichiarato disponibile e preview TEST già generata, ma nessun esito fisico ricevuto; validità attuale del vecchio QR non attestata. WECHAT-010 resta EXECUTION; nessun DONE o rilascio pubblico.
+
+## 2026-12-15T05:12:51Z — WECHAT-010, verifica del recupero coda
+
+Biome segnalava il controllo della voce mancante in . Il controllo
+usato per ammettere una sola voce in stato terminale resta equivalente.
+
+> merchandise-control-wechat-mini-program@0.1.0 verify
+> npm run check:governance && npm run check:privacy && npm run check:secrets && npm run typecheck && npm run lint && npm test && npm run build
+
+
+> merchandise-control-wechat-mini-program@0.1.0 check:governance
+> node scripts/check-governance.mjs
+
+
+> merchandise-control-wechat-mini-program@0.1.0 check:privacy
+> node scripts/sync-privacy.mjs --check
+
+PRIVACY_SOURCE_PARITY=3b77d67b3817f15ffa6e9a98ec9df35358da4501e5c184f7ffd2313d70516313
+
+> merchandise-control-wechat-mini-program@0.1.0 check:secrets
+> node scripts/check-secrets.mjs
+
+
+> merchandise-control-wechat-mini-program@0.1.0 typecheck
+> tsc --noEmit -p tsconfig.json
+
+
+> merchandise-control-wechat-mini-program@0.1.0 lint
+> biome check .
+
+Checked 110 files in 35ms. No fixes applied.
+Found 7 infos.
+
+> merchandise-control-wechat-mini-program@0.1.0 test
+> npm run build:test && node --test dist-test/tests/*.test.js && node --test tests/*.test.mjs
+
+
+> merchandise-control-wechat-mini-program@0.1.0 build:test
+> node scripts/build-tests.mjs
+
+✔ wx.login code is exchanged once by the canonical backend and not logged (2.239625ms)
+✔ cancel and missing code fail closed before exchange (0.264959ms)
+✔ invalid challenge and provider confusion are rejected (0.858791ms)
+✔ session-bound cache never serves after expiry or session replacement (0.738834ms)
+✔ central coordinator clears registered caches on session and shop invalidation (0.138417ms)
+✔ product image cache is shop-scoped, session-bound, and expiry-aware (2.236833ms)
+✔ catalog delta reloads all visible keyset pages, independent of event ID count; failures retain window (9.766333ms)
+✔ catalog create uses the exact gateway body and controlled replay headers (1.25625ms)
+✔ the complete controlled operation set is accepted with create or versioned envelopes (1.071708ms)
+✔ versioned mutations reject malformed ids, revisions, price precision and extra keys (0.271875ms)
+✔ relation replacement cannot target itself and explicit null remains supported (0.10925ms)
+✔ success responses are bound to correlation, shop, target and revision shape (0.132042ms)
+✔ typed mutation errors are preserved and unknown server errors are sanitized (0.124833ms)
+✔ attempt controller coalesces double submit and reuses identifiers after offline ambiguity (0.450333ms)
+✔ definitive denial ends an attempt and a reset creates fresh state (0.434584ms)
+✔ mutation intent cannot cross accounts while identifiers are being prepared (0.193459ms)
+✔ retry retained across logout cannot submit as the replacement account (0.177541ms)
+✔ late mutation success cannot publish or update the replacement outbox (0.136292ms)
+✔ late mutation error cannot publish or update the replacement outbox (0.077375ms)
+✔ catalog page gates use explicit server capability booleans rather than role inference (0.379166ms)
+✔ product form emits explicit nullable relationships and a single bounded initial price payload (0.30975ms)
+✔ product form uses the whole CLP price ceiling (0.067416ms)
+✔ product edit omits prices from base update and schedules only changed dedicated prices (0.078334ms)
+✔ relation archive requires one server-side replacement instead of client product loops (0.384417ms)
+✔ revision conflicts require an explicit reload, manual reapply, or cancel decision (0.045333ms)
+✔ lifecycle and catalog history reads use exact bounded routes and cursor pairs (0.74675ms)
+✔ durable outbox survives restart, preserves per-entity FIFO, and isolates independent work (6.694333ms)
+✔ terminal permission state is scoped to one entity and account journals never cross (0.563ms)
+✔ client-generated create identity persists the complete create-update-archive dependency chain (0.860083ms)
+✔ expired authentication pauses durable work until the same account explicitly resumes (0.296917ms)
+✔ F04 corrupt journal is preserved and cannot be overwritten (0.262167ms)
+✔ F04 separate shop flushes cannot consume the other shop wakeup (0.333208ms)
+✔ F05 complete base and both prices survive restart, response loss and revision chaining (0.7005ms)
+✔ F01 Chilean CLP and quantities have distinct unambiguous parsing (0.610125ms)
+✔ Home deterministic minute: 24 GETs instead of 60, changed ledger and day invalidate (1.993041ms)
+✔ Home coalesces overlapping reads and isolates session/shop/cache invalidation (0.134792ms)
+✔ Home failure clears in-flight work and retry does not reuse failed secondary reads (0.132625ms)
+✔ hidden Home does not start secondary reads after a late primary response (0.07775ms)
+✔ HTTP envelope accepts exactly 128 KiB and rejects one byte over, including Unicode (9.855916ms)
+✔ direct login accepts an exchange beyond the read deadline without retrying (1.1865ms)
+✔ logout during the longer direct exchange rejects its late handoff (1.397333ms)
+✔ catalog mutation deadlines are not extended by the direct exchange budget (0.199375ms)
+✔ direct login binds a secure verifier, uses its selected protocol and stores only an opaque in-memory receipt (1.217375ms)
+✔ direct session discriminators reject mixed OIDC claims and oversized direct lifetime (0.097458ms)
+✔ wrong protocol and backend errors never fall back to OIDC (1.256333ms)
+✔ logout during direct wx.login prevents exchange and late session installation (0.171292ms)
+✔ pairing uses two distinct login proofs bound to the transfer and fixed pairing, with no business session (2.676209ms)
+✔ cancelled or malformed pairing cannot confirm (0.14475ms)
+✔ server enrollment_required survives HTTP parsing into a recoverable Home state (4.448833ms)
+✔ disabled runtime gates every non-home tab before session or network work (6.662333ms)
+✔ history and account pages clear old scope and reject late session/shop/cache requests (6.108959ms)
+✔ date ranges are UTC-stable and bounded (2.440167ms)
+✔ bounded cache evicts least recently used entry (0.1275ms)
+✔ adaptive refresh stops and applies bounded exponential backoff (4.72125ms)
+✔ adaptive refresh cannot restart after stop during an in-flight refresh (0.1615ms)
+✔ parity APIs stay bounded and send bearer only to HTTPS gateway (0.823ms)
+✔ sales facets and operational filters stay server-authorized (0.183208ms)
+✔ native privacy and deletion remain complete for all four locales (2.345375ms)
+✔ public native page supports OFF/expired sessions, language, document switch and return (1.26575ms)
+✔ Account exposes one privacy action outside all conditional account gates (0.575833ms)
+✔ prepared preview cancellation sends no intent and saves no durable files (1.711625ms)
+✔ preview confirmation cannot send after session replacement (0.2245ms)
+✔ partial upload recovery after restart skips server-verified immutable main (1.499625ms)
+✔ committed uploads with lost replies reconcile without another PUT (0.391375ms)
+✔ lost finalize response survives restart and completes through current-version noop (0.341083ms)
+✔ rate limit keeps durable image identity for the next exact retry (0.186083ms)
+✔ server revalidation timeout keeps durable image identity for the next exact retry (0.186916ms)
+✔ camera permission denial remains distinct from cancellation and upload failure (0.212584ms)
+✔ image selection prepares bounded JPEG variants and uploads without bearer (0.27275ms)
+✔ noop replay does not upload or finalize (0.144ms)
+✔ same-product double submit coalesces one non-durable in-memory flow (0.163083ms)
+✔ ambiguous intent retry reuses the same durable identifiers and prepared bytes (0.217416ms)
+✔ ambiguous image intent survives client restart using validated saved files only (0.252625ms)
+✔ logout and replacement login discard retained image bytes, body, and identifiers (0.3265ms)
+✔ replacement login never coalesces with an unresolved prior-session image flow (0.307833ms)
+✔ upload retries once only for an ambiguous transient failure (0.132167ms)
+✔ Storage 5xx retries once with the same bytes and then continues (0.107375ms)
+✔ terminal thumbnail failure never finalizes (0.11575ms)
+✔ permanent Storage response does not retry or finalize (0.433709ms)
+✔ foreign, path-confused, and redirect upload capabilities fail before PUT (0.441ms)
+✔ non-JPEG input fails closed because compressImage cannot guarantee conversion (0.095917ms)
+✔ oversized input fails with typed image_too_large before decode or network (0.0595ms)
+✔ rotated JPEG uses logical dimensions and requires normalized JPEG outputs (0.112834ms)
+✔ remove is version-bound and preserves idempotent already-removed status (0.116958ms)
+✔ read URLs use the Mini boundary and bind identity, metadata, expiry, and origin (0.194833ms)
+✔ read URLs reject invalid batch bounds before transport (0.072333ms)
+✔ read URL capabilities reject foreign origins before publication (0.079334ms)
+✔ session replacement after intent fences every Storage upload (0.140209ms)
+✔ malformed finalize response cannot publish a mismatched version (0.061208ms)
+✔ normalized server image and stale-version errors remain typed (0.083041ms)
+✔ runtime activation requires an explicit public HTTPS Storage origin (0.063333ms)
+✔ WeChat adapter uses the exact bounded official image and raw PUT options (0.371209ms)
+✔ sales page runs bounded refresh only while visible (10.959541ms)
+✔ session store expires locally and persists no bearer or refresh token (0.56275ms)
+✔ sales API sends bounded shop-scoped requests (0.467333ms)
+✔ cross-shop response is accepted only from server-side authorization contract (0.150584ms)
+✔ checkpoint reconciliation, bounded delta, and no-change cycle advance safely (2.852041ms)
+✔ malformed cursor and session replacement fail closed before watermark publication (0.373709ms)
+✔ active polling starts at three seconds, backs off to thirty, and burst entities deduplicate (0.096125ms)
+✔ paged sync resumes last durable watermark after apply failure and restart (0.359916ms)
+✔ oversized sync envelope cannot advance persisted watermark (1.412917ms)
+✔ sync burst yields after ten pages and resumes without losing events (0.43275ms)
+✔ starting sync twice for the selected shop does not duplicate checkpoint or restart its timer (0.122667ms)
+✔ duplicate, descending and replayed event IDs cannot notify or advance the watermark (0.394209ms)
+✔ malformed challenge and session handoffs reject with sanitized contract errors (2.828375ms)
+✔ session store independently rejects non-finite and fractional expiry (0.096459ms)
+✔ logout during device cannot restore a session (0.187958ms)
+✔ logout during challenge cannot restore a session (0.060792ms)
+✔ logout during login cannot restore a session (0.068667ms)
+✔ logout during exchange cannot restore a session (0.068208ms)
+✔ late login cannot replace the account from the newest successful login (0.181792ms)
+✔ obsolete exchange errors cannot invalidate the newest session (0.139542ms)
+✔ gateway requests refuse redirects for challenge, exchange and authenticated reads (0.264834ms)
+✔ Home clears prior account and sales when another tab logs out or the session expires (2.970125ms)
+ℹ tests 114
+ℹ suites 0
+ℹ pass 114
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 172.6485
+✔ shop and session clearing stop sync without deleting durable pending work (6.387209ms)
+✔ explicit TEST exception starts enrollment without fabricating rotation or exchange (0.87825ms)
+✔ TEST exception cannot certify readonly before actual exchange and pairing (0.1835ms)
+✔ TEST exception fails closed on absent authority and any scope or risk mismatch (0.633083ms)
+✔ native direct readiness requires current evidence, identity and protocol without mixed legacy claims (0.194208ms)
+✔ enrollment gate permits only pairing before actual TEST proof and never business ON (0.076792ms)
+✔ V1 remains an exact legacy OIDC/H5 readonly attestation (0.113625ms)
+✔ catalog pagination sends only the cursor matching updated_desc (7.268292ms)
+✔ catalog pagination sends only the cursor matching name_asc (1.151ms)
+✔ catalog pagination sends only the cursor matching barcode_asc (0.324916ms)
+✔ catalog pagination sends only the cursor matching name_asc with empty text (0.265875ms)
+✔ database sends the visible bounded search after paste, replacement and clearing (4.292875ms)
+✔ categories sends the visible bounded search after paste, replacement and clearing (1.788958ms)
+✔ suppliers sends the visible bounded search after paste, replacement and clearing (0.6745ms)
+✔ F01 historical fractional values roundtrip without rounding or price mutation (0.968ms)
+✔ F02 250 categories and suppliers are reachable with tied names and bounded pages (3.493125ms)
+✔ F02 product association outside first page stays visible and unchanged (1.148709ms)
+✔ F03 more than 100 prices, identical timestamps, refresh inserts over a page without gaps (7.919541ms)
+✔ F04 foreground deadline and network recovery drain exactly once without navigation (3.915083ms)
+✔ F04 storage quota never permits an unjournaled retry (0.748041ms)
+✔ F04 hide stops subsequent dispatch; same-account session replacement serializes senders (0.723584ms)
+✔ F05 discarded intentions never become a successful save and partial conflicts can be discarded (0.735666ms)
+✔ F06 default sales day comes from the shop summary, never device UTC (0.236416ms)
+✔ F06 History sends calendar dates unchanged and recovers sync notification during load (1.220459ms)
+✔ F06 authorization errors remain distinct from offline on category page (0.246417ms)
+✔ F05 recovery quarantines an incomplete save intent and preserves original bytes (0.521375ms)
+✔ F04 journal write failures back off and expose storage failure without sending (0.874875ms)
+✔ F05 known duplicate barcode can be corrected without replaying the rejected intent (0.575416ms)
+✔ F02 conflict reload shows server association outside loaded relation pages (0.282875ms)
+✔ F06 account switch during archive or image confirmation never executes old intent (1.133958ms)
+✔ F06 sync history refresh with over a page of new rows cannot skip the gap (0.488709ms)
+✔ F05 discarding a middle phase cancels the whole intent and cannot signal Saved (0.202041ms)
+✔ F05 unidentifiable corrupt phase cannot shrink an intent into a complete save (0.160792ms)
+✔ F06 automatic History refresh preserves draft filters and uses applied query (0.2075ms)
+✔ F04 explicit retry after exhaustion retains exact payload and idempotency identity (0.421792ms)
+✔ F04 corrupt index recovery preserves every account/shop journal and discard fails closed (0.267541ms)
+✔ F02 automatic relation refresh keeps the loaded 250-row window with bounded requests (1.304084ms)
+✔ offline form clears its stale error only after every save stage and canonical readback (1.939708ms)
+✔ discarding an offline intent never displays Saved or clears its draft (0.479083ms)
+✔ offline save readback failure preserves draft and retries on show without another write (0.601375ms)
+✔ late offline readback is ignored after hide, unload, shop or account replacement (1.888167ms)
+✔ show starts fresh reconciliation and an older hidden callback cannot release its guard (0.530417ms)
+✔ recovered creation adopts the server target for subsequent edits without navigating (0.599167ms)
+✔ offline completion readback preserves membership and network error meanings (1.062541ms)
+✔ native Home, Sales and Account titles follow the active locale (3.47025ms)
+✔ changing Account language updates native title and visible pending messages (0.250917ms)
+✔ C04 actual conflict dialog reloads, reapplies or cancels without dispatch (0.763708ms)
+✔ C05 catalog audit History retains exact tie cursors and finds new rows across refresh (0.762458ms)
+✔ failed offline login keeps the sign-in action usable on the same Home page (2.498375ms)
+✔ failed backend_temporary login keeps the sign-in action usable on the same Home page (0.702875ms)
+✔ authenticated Home read failures retain the existing read retry and shop (0.506792ms)
+✔ Home automatically replaces cache-obsolete shop reads and coalesces concurrent callers (2.75025ms)
+✔ Home bounds repeated cache recovery with the existing adaptive backoff (0.838375ms)
+✔ Home cancels queued cache recovery when visibility, session or authorized scope changes (0.816042ms)
+✔ Home handles temporary failure and authoritative denial separately from cache recovery (1.21625ms)
+✔ Home honors same-session authoritative denial even if the cache changed during the read (0.86875ms)
+✔ Home rejects cache-obsolete primary and secondary summary replies without logging out (0.507583ms)
+✔ Home summary denial remains authoritative across a same-scope cache change (0.682583ms)
+✔ Home late recovery cannot stop or apply a successor from a newer visible lifecycle (0.294625ms)
+✔ Home shared summary cancellation cannot log out any concurrent refresh caller (0.181958ms)
+✔ Home preserves adaptive recovery across repeated cache-obsolete secondary summary reads (0.424292ms)
+✔ Home clears confirmed empty membership without logout, but ignores failed and stale reads (0.7075ms)
+✔ image confirmations fit native limits in every locale and preserve explicit consent (10.020875ms)
+✔ native image dialog failure releases busy state and performs no mutation (0.399666ms)
+✔ native picker return displays a fresh preview and waits for explicit confirmation (1.546625ms)
+✔ picker results cannot open after unload or a changed account, shop or product (0.68125ms)
+✔ a displayed preview cannot authorize upload after hide even if already confirmed (0.304334ms)
+✔ thumbnail renewal survives page append but cannot update an unloaded page (2.315583ms)
+✔ late image preparation after hide cancels instead of opening a stranded preview (0.710583ms)
+✔ new shop context releases busy state after cancelling old preview (0.4ms)
+✔ all 50 page thumbnails survive a smaller reusable URL cache (0.762125ms)
+✔ thumbnail error renews once and ignores a response after shop switch (0.34925ms)
+✔ detail renews an expired image once and ignores old-version callbacks (0.201542ms)
+✔ image preview requires explicit confirmation and cancels on page departure (0.142625ms)
+✔ both previews use canonical readback; thumb input and intent hashes match adopted files (2.949334ms)
+✔ cancel and logout during preview remove only owned copies with zero requests (0.561375ms)
+✔ thumbnail preparation and normalized readback failures clean prior owned copies (0.42475ms)
+✔ index failure and definitely absent journal failure clean files without requests (0.380458ms)
+✔ journal write applied then threw preserves files and resumes the same identity (0.391459ms)
+✔ uncertain journal read after write error retains owned files and sends nothing (0.309375ms)
+✔ logout immediately after journal commit preserves owned files and prevents network (0.289167ms)
+✔ restart with missing index and transient file read failure keeps original journal (0.434084ms)
+✔ first preparation sweep uses all raw journal keys and never sweeps corrupt journals (0.665458ms)
+✔ full uploads use exactly the cleaned bytes and release files after finalize (1.4595ms)
+✔ bounded encoding candidates are reclaimed after confirmation and failed preparation (28.938541ms)
+✔ simultaneous preparations wait for one shared sweep before opening either picker (1.922875ms)
+✔ malformed current journal cannot authorize a new picker and changed preview bytes cannot upload (0.277625ms)
+✔ a transient sweep failure is typed and the next explicit selection retries cleanup (0.18275ms)
+✔ baseline and progressive: remove exactly the verified ICC, preserving every other byte (1.163833ms)
+✔ ICC between progressive scans is inspected and duplicate ICC is rejected across scans (0.362792ms)
+✔ unknown or malformed metadata and color profiles never pass as sRGB (0.365125ms)
+✔ truncated envelopes, invalid markers and trailing data fail closed (7.215708ms)
+✔ RGB ICC is never removed from CMYK or unsupported precision (0.180292ms)
+✔ stuffed bytes and restart markers in entropy remain identical (0.111416ms)
+✔ lifecycle restoration cannot cross account/shop while confirmation is open (4.678541ms)
+✔ lifecycle ignores late reads after unload and distinguishes denied reads (0.62875ms)
+✔ all native dialog labels fit WeChat's four Chinese character budget in every locale (1.891875ms)
+✔ Spanish logout displays distinct valid retain/discard choices before changing the session (4.679208ms)
+✔ a late logout decision cannot discard entries or clear a changed session or shop (0.254625ms)
+✔ session replacement during image discard cannot clear the replacement session (0.184584ms)
+✔ owned binary writes use raw ArrayBuffer and confirmation adopts the same path (0.879625ms)
+✔ partial write failure unlinks only its own target; startup sweep preserves references and foreign files (0.322375ms)
+✔ legacy native saved files retain official save/remove behavior (0.08825ms)
+✔ native file buffer from another realm preserves its JPEG bytes (1.36375ms)
+✔ native file buffer from the current realm remains supported (0.072875ms)
+✔ native file result rejects strings, views and forged ArrayBuffer tags (0.572959ms)
+✔ F01 period rows and sale list format CLP without changing canonical amounts (3.731125ms)
+✔ sales polling preserves the loaded keyset window and incorporates new rows without duplicates (8.423041ms)
+✔ sales stops pagination after an empty final page (0.437709ms)
+✔ a failed second refresh page keeps the previous window and reports failure (0.548709ms)
+✔ a context switch during the second page cannot commit the new window (0.459875ms)
+✔ authorization denial clears a preserved window instead of retaining sensitive rows (0.376ms)
+✔ sales filter labels are localized while on-wire values and unknown payment names are preserved (1.462208ms)
+✔ scope changes clear the previous window even when the new summary fails (0.39525ms)
+✔ hide during loadMore releases loading and permits a fresh return (0.3485ms)
+✔ the refresh lock includes business-date resolution and prevents concurrent loadMore (0.355542ms)
+✔ typing a search invalidates the old window before debounce and never mixes keyset queries (0.398291ms)
+✔ onShow clears every old-scope value before waiting for filter discovery (0.3685ms)
+✔ known sales EOF survives polling and is reopened only when another row exists (0.387709ms)
+✔ returning to sales does not resurrect a cached load-more control after EOF (0.258625ms)
+ℹ tests 120
+ℹ suites 0
+ℹ pass 120
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 132.968041
+
+> merchandise-control-wechat-mini-program@0.1.0 build
+> node scripts/build.mjs su Node 26.7.0 ha superato 234 test, typecheck,
+lint senza warning, build e controlli governance, privacy e segreti.
+La verifica del flusso immagini con una sessione reale resta distinta.
