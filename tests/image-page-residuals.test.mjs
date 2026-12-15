@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 import test from "node:test";
 
 const require = createRequire(import.meta.url);
+const { applyCatalogPageData } = require("../dist-test/tests/fakes.js");
 const id = (n) => `10000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
 function showDetail(page) {
@@ -274,7 +275,7 @@ function fixture(name = "database") {
   delete require.cache[file];
   require(file);
   const p = { ...definition, data: structuredClone(definition.data) };
-  p.setData = (d) => Object.assign(p.data, d);
+  p.setData = (d) => applyCatalogPageData(p.data, d);
   return { a, p };
 }
 test("all 50 page thumbnails survive a smaller reusable URL cache", async () => {

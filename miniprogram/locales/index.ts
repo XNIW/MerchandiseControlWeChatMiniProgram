@@ -109,6 +109,7 @@ export type TranslationKey =
   | "modified"
   | "name"
   | "nameAscending"
+  | "nextCatalogResults"
   | "netRevenue"
   | "nextDay"
   | "noHistory"
@@ -118,6 +119,7 @@ export type TranslationKey =
   | "offline"
   | "operation"
   | "payment"
+  | "previousCatalogResults"
   | "previousDay"
   | "previousPrice"
   | "priceHistory"
@@ -279,6 +281,8 @@ const translations: Record<LocaleKey, Record<TranslationKey, string>> = {
     notRealtime: "Adaptive polling fallback; not realtime",
     offline: "Offline. Check your connection and retry.",
     payment: "Payment",
+    nextCatalogResults: "Next results",
+    previousCatalogResults: "Previous results",
     previousDay: "Previous day",
     previousPrice: "Previous price",
     priceHistory: "Price history",
@@ -479,6 +483,8 @@ const translations: Record<LocaleKey, Record<TranslationKey, string>> = {
     notRealtime: "Polling adaptativo temporal; no es tiempo real",
     offline: "Sin conexión. Comprueba la red y reintenta.",
     payment: "Pago",
+    nextCatalogResults: "Siguientes resultados",
+    previousCatalogResults: "Resultados anteriores",
     previousDay: "Día anterior",
     previousPrice: "Precio anterior",
     priceHistory: "Historial de precios",
@@ -682,6 +688,8 @@ const translations: Record<LocaleKey, Record<TranslationKey, string>> = {
     notRealtime: "Polling adattivo temporaneo; non è realtime",
     offline: "Offline. Controlla la connessione e riprova.",
     payment: "Pagamento",
+    nextCatalogResults: "Risultati successivi",
+    previousCatalogResults: "Risultati precedenti",
     previousDay: "Giorno precedente",
     previousPrice: "Prezzo precedente",
     priceHistory: "Storico prezzi",
@@ -878,6 +886,8 @@ const translations: Record<LocaleKey, Record<TranslationKey, string>> = {
     notRealtime: "自适应轮询备用模式；非实时",
     offline: "当前离线，请检查网络后重试。",
     payment: "支付方式",
+    nextCatalogResults: "下一组结果",
+    previousCatalogResults: "上一组结果",
     previousDay: "前一天",
     previousPrice: "上一价格",
     priceHistory: "价格历史",

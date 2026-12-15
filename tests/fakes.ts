@@ -139,3 +139,26 @@ export async function expectReject(
   }
   throw new Error("operation unexpectedly resolved");
 }
+
+/** Apply WeChat setData paths used by the catalog page's row and thumbnail updates. */
+export function applyCatalogPageData(
+  data: Record<string, unknown>,
+  patch: Record<string, unknown>,
+) {
+  for (const [path, value] of Object.entries(patch)) {
+    const field = /^products\[(\d+)\](?:\.(thumbnail_url))?$/.exec(path);
+    if (!field) {
+      data[path] = value;
+      continue;
+    }
+    const index = Number(field[1]);
+    const rows = data.products as Array<Record<string, unknown>>;
+    if (field[2] === "thumbnail_url") {
+      const row = rows[index];
+      assert(row, "thumbnail row exists");
+      rows[index] = { ...row, thumbnail_url: value };
+    } else {
+      rows[index] = value as Record<string, unknown>;
+    }
+  }
+}

@@ -1,6 +1,6 @@
 import test from "node:test";
 import type { CatalogProduct } from "../miniprogram/lib/contracts";
-import { assert, assertEqual, expectReject } from "./fakes";
+import { applyCatalogPageData, assert, assertEqual, expectReject } from "./fakes";
 
 interface PageShape {
   data: Record<string, unknown>;
@@ -74,8 +74,8 @@ test("catalog delta reloads all visible keyset pages, independent of event ID co
   try {
     await import("../miniprogram/pages/database/index.js");
     assert(definition, "registered");
-    const page: PageShape = { ...definition, data: { ...definition.data, products: source } };
-    page.setData = (update: Record<string, unknown>) => Object.assign(page.data, update);
+    const page: PageShape = { ...definition, data: { ...definition.data, products: [...source] } };
+    page.setData = (update: Record<string, unknown>) => applyCatalogPageData(page.data, update);
     const notification = (count: number) => ({
       kind: "delta",
       shopId,

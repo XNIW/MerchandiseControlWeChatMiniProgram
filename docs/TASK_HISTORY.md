@@ -1038,3 +1038,7 @@ risultava assente e non offriva un nuovo tentativo. La pagina distingue ora
 assenza, lettura, errore recuperabile e indisponibilità. Il retry riguarda il
 solo URL firmato. Le risposte tardive di un'altra versione o di uno scope
 cambiato non aggiornano il dettaglio. Suite locale 237/237 con Node 26.7.0.
+
+### 2026-12-15 · WECHAT-010 catalog paging
+
+Reproduced oversized renderer transfers at 1,800 rows on `332dab5b`. Bounded the Database window at 150 rows with keyset navigation and scoped 50-row renderer patches. Added coverage for tail-window reconciliation, previous and next navigation, and fresh-session cursor isolation. The ecosystem evidence separately tracks synthetic host, DevTools, authenticated backend and physical-device results.
