@@ -27,6 +27,9 @@ interface CatalogWindow {
   readonly context: string;
   readonly anchor: CatalogCursor | null;
   readonly previous: readonly (CatalogCursor | null)[];
+  readonly sessionGeneration: number;
+  readonly shopId: string;
+  readonly tail: CatalogCursor | null;
 }
 
 interface DatabaseRuntime {
@@ -40,6 +43,16 @@ interface DatabaseRuntime {
 
 function pageRuntime(page: unknown): DatabaseRuntime {
   return page as DatabaseRuntime;
+}
+
+function productCursor(product: CatalogCursor | null | undefined): CatalogCursor | null {
+  return product
+    ? {
+        cursor_text: product.cursor_text,
+        product_id: product.product_id,
+        updated_at: product.updated_at,
+      }
+    : null;
 }
 
 function cachedThumbnail(
@@ -141,7 +154,7 @@ Page({
     this.setData({ sortIndex: Number(event.detail.value), products: [] });
     void this.refresh(true);
   },
-  async ensureShop() {
+  async ensureShop(sequence: number, sessionGeneration: number) {
     if (!app.featureReady) return null;
     if (app.sessionStore.load() === null) {
       app.clearSessionContext();
@@ -156,21 +169,59 @@ Page({
       return null;
     }
     if (app.activeShop || !app.salesClient) return app.activeShop;
-    const shops = await app.salesClient.authorizedShops();
-    const shop = shops[0] ?? null;
-    if (shop) app.selectShop(shop);
-    this.setData({
-      canCreate: hasCatalogCapability(shop, "can_write_products"),
-      currencyCode: shop?.currency_code ?? "",
-    });
-    return shop;
+    const contextIsCurrent = () =>
+      pageRuntime(this).sequence === sequence &&
+      app.sessionStore.generation === sessionGeneration &&
+      app.sessionStore.load() !== null;
+    try {
+      const shops = await app.salesClient.authorizedShops();
+      if (!contextIsCurrent()) return null;
+      if (app.activeShop) return app.activeShop;
+      const shop = shops[0] ?? null;
+      if (shop) app.selectShop(shop);
+      this.setData({
+        canCreate: hasCatalogCapability(shop, "can_write_products"),
+        currencyCode: shop?.currency_code ?? "",
+        ...(shop ? {} : { loading: false }),
+      });
+      return shop;
+    } catch (error) {
+      if (contextIsCurrent()) {
+        this.setData({
+          errorMessage: this.data.text[readErrorTranslationKey(error)],
+          loading: false,
+        });
+      }
+      return null;
+    }
   },
   async refresh(reset: boolean, preserveWindow = false, goBack = false) {
     const holder = pageRuntime(this);
     const sequence = (holder.sequence ?? 0) + 1;
     holder.sequence = sequence;
-    const shop = await this.ensureShop();
-    if (!shop || !app.salesClient || pageRuntime(this).sequence !== sequence) {
+    const sessionGeneration = app.sessionStore.generation;
+    const lastWindow = holder.window;
+    if (
+      lastWindow &&
+      (lastWindow.sessionGeneration !== sessionGeneration ||
+        lastWindow.shopId !== app.activeShop?.shop_id)
+    ) {
+      delete holder.window;
+      this.setData({
+        canCreate: false,
+        canLoadPrevious: false,
+        currencyCode: "",
+        hasMore: false,
+        products: [],
+      });
+    }
+    const shop = await this.ensureShop(sequence, sessionGeneration);
+    if (
+      !shop ||
+      !app.salesClient ||
+      holder.sequence !== sequence ||
+      app.sessionStore.generation !== sessionGeneration
+    ) {
       return;
     }
     const cacheGeneration = app.sensitiveCaches.generation;
@@ -209,21 +260,10 @@ Page({
     const forward = !restart && !reset && !goBack && this.data.products.length >= catalogWindowSize;
     const backward = !restart && goBack;
     const replace = reset || restart || forward || backward;
-    const tail = this.data.products[this.data.products.length - 1];
-    const anchorCandidate = restart
-      ? null
-      : forward
-        ? tail
-        : backward
-          ? previous[previous.length - 1]
-          : window?.anchor;
-    const anchor: CatalogCursor | null = anchorCandidate
-      ? {
-          cursor_text: anchorCandidate.cursor_text,
-          product_id: anchorCandidate.product_id,
-          updated_at: anchorCandidate.updated_at,
-        }
-      : null;
+    const tail = window?.tail ?? this.data.products[this.data.products.length - 1];
+    const anchor = productCursor(
+      restart ? null : forward ? tail : backward ? previous[previous.length - 1] : window?.anchor,
+    );
     const windowSize = backward
       ? catalogWindowSize
       : preserveWindow && !restart
@@ -238,17 +278,19 @@ Page({
       holder.imageEpoch = (holder.imageEpoch ?? 0) + 1;
     }
     this.setData({
+      canCreate: hasCatalogCapability(shop, "can_write_products"),
+      currencyCode: shop.currency_code ?? "",
       errorMessage: "",
       loading: true,
       ...(restart ? { canLoadPrevious: false, hasMore: false, products: [] } : {}),
     });
     try {
       const products: CatalogProduct[] = [];
+      const knownIds = new Set(replace ? [] : this.data.products.map((item) => item.product_id));
       let hasMore = true;
-      while (products.length < limit) {
-        const pageLimit = replace
-          ? catalogPageSize
-          : Math.min(catalogPageSize, limit - products.length);
+      let rawCount = 0;
+      while (rawCount < limit) {
+        const pageLimit = replace ? catalogPageSize : Math.min(catalogPageSize, limit - rawCount);
         const batch = await app.salesClient.catalogPage(shop.shop_id, {
           ...(categoryFilterId ? { categoryId: categoryFilterId } : {}),
           ...(last ? { cursorId: last.product_id } : {}),
@@ -269,15 +311,30 @@ Page({
         ) {
           return;
         }
-        products.push(...batch);
+        if (batch.length > pageLimit) throw new Error("catalog_page_invalid");
+        rawCount += batch.length;
+        for (const product of batch) {
+          if (knownIds.has(product.product_id)) continue;
+          knownIds.add(product.product_id);
+          products.push(product);
+        }
+        const next = batch[batch.length - 1];
+        if (
+          next &&
+          next.product_id === last?.product_id &&
+          (sort === "updated_desc"
+            ? next.updated_at === last.updated_at
+            : next.cursor_text === last.cursor_text)
+        ) {
+          throw new Error("catalog_cursor_invalid");
+        }
+        // A move in the selected sort can put an already rendered row in a later batch.
+        // Advance using the server's last raw tuple even if the whole batch was deduplicated.
+        if (next) last = next;
         if (batch.length < pageLimit) {
           hasMore = false;
           break;
         }
-        const next = batch[batch.length - 1];
-        if (!next || next.product_id === last?.product_id)
-          throw new Error("catalog_cursor_invalid");
-        last = next;
       }
       const rows: ProductRow[] = products.map((product) => ({
         ...product,
@@ -358,21 +415,21 @@ Page({
           this.patchProductRows(hydrated, 0);
         }
       } else {
-        const ids = new Set(existing.map((item) => item.product_id));
-        const added: ProductRow[] = [];
-        for (const row of hydrated) {
-          if (ids.has(row.product_id)) continue;
-          ids.add(row.product_id);
-          added.push(row);
-        }
-        this.patchProductRows(added, existing.length);
+        this.patchProductRows(hydrated, existing.length);
       }
       const anchors = forward
         ? [...previous, window?.anchor ?? null]
         : backward
           ? previous.slice(0, -1)
           : previous;
-      holder.window = { anchor, context, previous: anchors };
+      holder.window = {
+        anchor,
+        context,
+        previous: anchors,
+        sessionGeneration,
+        shopId: shop.shop_id,
+        tail: productCursor(last),
+      };
       this.setData({
         canLoadPrevious: anchors.length > 0,
         hasMore,
