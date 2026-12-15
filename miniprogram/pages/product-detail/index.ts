@@ -82,6 +82,8 @@ Page({
     errorMessage: "",
     imageBusy: false,
     imageUrl: "",
+    imageReadStatus: "idle" as "idle" | "loading" | "failed" | "unavailable",
+    imageReadMessage: "",
     imagePreviewUrl: "",
     imagePreviewThumb: "",
     imagePermissionDenied: false,
@@ -161,6 +163,8 @@ Page({
         pricesError: "",
         product: null,
         imageUrl: "",
+        imageReadStatus: "idle",
+        imageReadMessage: "",
       });
     }
     const sequence = (holder.loadSequence ?? 0) + 1;
@@ -193,33 +197,15 @@ Page({
       }
       this.setData({
         imageUrl: "",
+        imageReadStatus: "idle",
+        imageReadMessage: "",
         loading: false,
         retailPriceText: formatCatalogNumber(product.retail_price),
         stockText: formatCatalogNumber(product.stock_quantity),
         product,
       });
       void this.loadPrices(true);
-      if (product.primary_image_version_id) {
-        if (!app.imageClient) {
-          this.setData({ errorMessage: this.data.text.imageManagementUnavailable });
-        } else {
-          try {
-            const images = await app.imageClient.readUrls(shop.shop_id, [
-              {
-                productId,
-                variant: "main",
-                versionId: product.primary_image_version_id,
-              },
-            ]);
-            if (!isCurrent()) return;
-            const image = images.items[0];
-            if (image?.status === "ready") this.setData({ imageUrl: image.signedUrl });
-          } catch (error) {
-            if (isCurrent())
-              this.setData({ errorMessage: imageErrorMessage(error, this.data.text) });
-          }
-        }
-      }
+      if (product.primary_image_version_id) await this.readProductImage();
     } catch (error) {
       if (isCurrent())
         this.setData({
@@ -451,45 +437,91 @@ Page({
     this.setData({ imagePreviewUrl: "", imagePreviewThumb: "" });
     finish?.(false);
   },
+  async readProductImage() {
+    const product = this.data.product;
+    const versionId = product?.primary_image_version_id;
+    const shop = app.activeShop;
+    if (!product || !versionId || !shop || this.data.imageReadStatus === "loading") return;
+    const client = app.imageClient;
+    if (!client) {
+      this.setData({
+        imageReadStatus: "unavailable",
+        imageReadMessage: this.data.text.imageManagementUnavailable,
+      });
+      return;
+    }
+    const sameContext = actionContext(this);
+    const holder = runtime(this);
+    const sequence = holder.loadSequence;
+    const cacheGeneration = app.sensitiveCaches.generation;
+    const isCurrent = () =>
+      sameContext() &&
+      holder.loadSequence === sequence &&
+      app.sensitiveCaches.generation === cacheGeneration &&
+      this.data.product?.product_id === product.product_id &&
+      this.data.product.primary_image_version_id === versionId;
+    this.setData({ imageUrl: "", imageReadStatus: "loading", imageReadMessage: "" });
+    try {
+      const { items } = await client.readUrls(shop.shop_id, [
+        { productId: product.product_id, versionId, variant: "main" },
+      ]);
+      if (!isCurrent()) return;
+      const image = items.find(
+        (item) =>
+          item.productId === product.product_id &&
+          item.versionId === versionId &&
+          item.variant === "main",
+      );
+      if (image?.status === "ready") {
+        this.setData({ imageUrl: image.signedUrl, imageReadStatus: "idle" });
+      } else {
+        this.setData({
+          imageReadStatus: "failed",
+          imageReadMessage: this.data.text.imageReadFailed,
+        });
+      }
+    } catch (error) {
+      if (!isCurrent()) return;
+      const message = readErrorTranslationKey(error);
+      const retryable = ["offline", "rateLimited", "requestTimeout", "retryableError"].includes(
+        message,
+      );
+      this.setData({
+        imageReadStatus: retryable ? "failed" : "unavailable",
+        imageReadMessage:
+          message === "retryableError" ? this.data.text.imageReadFailed : this.data.text[message],
+      });
+    }
+  },
+  async retryImageRead() {
+    if (this.data.imageReadStatus === "failed" && !this.data.imageBusy)
+      await this.readProductImage();
+  },
   async imageFailed(event: WechatMiniprogram.BaseEvent) {
-    const product = this.data.product,
-      shop = app.activeShop;
+    const product = this.data.product;
+    const shop = app.activeShop;
     const { version, url } = event.currentTarget.dataset;
     if (
       !product ||
       !shop ||
       !app.imageClient ||
+      !url ||
       version !== product.primary_image_version_id ||
       url !== this.data.imageUrl
     )
       return;
-    const valid = actionContext(this),
-      holder = runtime(this),
-      sequence = holder.loadSequence;
+    const holder = runtime(this);
     const key = `${app.sessionStore.generation}:${shop.shop_id}:${product.product_id}:${version}`;
-    this.setData({ imageUrl: "" });
-    if (holder.imageRetryKey === key) return;
-    holder.imageRetryKey = key;
-    try {
-      const result = await app.imageClient.readUrls(shop.shop_id, [
-        { productId: product.product_id, versionId: version, variant: "main" },
-      ]);
-      if (
-        !valid() ||
-        holder.loadSequence !== sequence ||
-        this.data.product?.primary_image_version_id !== version
-      )
-        return;
-      const image = result.items.find(
-        (item) =>
-          item.productId === product.product_id &&
-          item.versionId === version &&
-          item.variant === "main",
-      );
-      if (image?.status === "ready") this.setData({ imageUrl: image.signedUrl });
-    } catch {
-      // Leave the placeholder after a failed bounded renewal.
+    if (holder.imageRetryKey === key) {
+      this.setData({
+        imageUrl: "",
+        imageReadStatus: "failed",
+        imageReadMessage: this.data.text.imageReadFailed,
+      });
+      return;
     }
+    holder.imageRetryKey = key;
+    await this.readProductImage();
   },
   async removeImage() {
     const valid = actionContext(this);

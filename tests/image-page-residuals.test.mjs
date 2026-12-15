@@ -369,6 +369,92 @@ test("detail renews an expired image once and ignores old-version callbacks", as
   await p.imageFailed({ currentTarget: { dataset: { version: id(102), url: "renewed" } } });
   assert.equal(calls, 1);
   assert.equal(p.data.imageUrl, "");
+  assert.equal(p.data.imageReadStatus, "failed");
+  await p.retryImageRead();
+  assert.equal(calls, 2);
+  assert.equal(p.data.imageUrl, "renewed");
+});
+
+test("a failed image read offers one explicit retry without reloading the product", async () => {
+  const { a, p } = fixture("product-detail");
+  p.onLoad({ id: id(2) });
+  showDetail(p);
+  const ref = { productId: id(2), versionId: id(102), variant: "main" };
+  let detailReads = 0;
+  a.salesClient.productDetail = async () => {
+    detailReads++;
+    return {
+      product_id: ref.productId,
+      primary_image_version_id: ref.versionId,
+      retail_price: 12345,
+    };
+  };
+  a.salesClient.priceHistory = async () => [];
+  a.imageClient.readUrls = async () => ({ items: [{ ...ref, status: "not_found" }] });
+  await p.load();
+  assert.equal(p.data.imageReadStatus, "failed");
+  assert.equal(p.data.imageUrl, "");
+
+  let resolve,
+    retries = 0;
+  a.imageClient.readUrls = (shop, refs) => {
+    assert.equal(shop, id(1));
+    assert.deepEqual(refs, [ref]);
+    retries++;
+    return new Promise((finish) => {
+      resolve = finish;
+    });
+  };
+  const pending = p.retryImageRead();
+  await p.retryImageRead();
+  assert.equal(retries, 1);
+  assert.equal(p.data.imageReadStatus, "loading");
+  resolve({ items: [{ ...ref, status: "ready", signedUrl: "renewed" }] });
+  await pending;
+  assert.equal(detailReads, 1);
+  assert.equal(p.data.imageUrl, "renewed");
+});
+
+test("a manual image retry cannot apply its URL after the image version or scope changes", async () => {
+  for (const change of ["version", "shop", "account", "unload"]) {
+    const { a, p } = fixture("product-detail");
+    p.onLoad({ id: id(2) });
+    showDetail(p);
+    const ref = { productId: id(2), versionId: id(102), variant: "main" };
+    p.data.product = { product_id: ref.productId, primary_image_version_id: ref.versionId };
+    p.data.imageReadStatus = "failed";
+    let resolve;
+    a.imageClient.readUrls = () =>
+      new Promise((finish) => {
+        resolve = finish;
+      });
+    const retry = p.retryImageRead();
+    if (change === "version") p.data.product.primary_image_version_id = id(103);
+    if (change === "shop") a.activeShop = { shop_id: id(3) };
+    if (change === "account") a.sessionStore.generation++;
+    if (change === "unload") p.onUnload();
+    resolve({ items: [{ ...ref, status: "ready", signedUrl: "stale" }] });
+    await retry;
+    assert.equal(p.data.imageUrl, "", change);
+  }
+});
+
+test("an image permission denial is announced without offering another request", async () => {
+  const { CatalogMutationContractError } = require("../dist-test/miniprogram/lib/contracts.js");
+  const { a, p } = fixture("product-detail");
+  p.onLoad({ id: id(2) });
+  showDetail(p);
+  p.data.product = { product_id: id(2), primary_image_version_id: id(102) };
+  let requests = 0;
+  a.imageClient.readUrls = async () => {
+    requests++;
+    throw new CatalogMutationContractError("permission_denied");
+  };
+  await p.readProductImage();
+  assert.equal(p.data.imageReadStatus, "unavailable");
+  assert.equal(p.data.imageReadMessage, p.data.text.permissionDenied);
+  await p.retryImageRead();
+  assert.equal(requests, 1);
 });
 test("image preview requires explicit confirmation and cancels on page departure", async () => {
   const { a, p } = fixture("product-detail");

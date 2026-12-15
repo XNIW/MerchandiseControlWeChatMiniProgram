@@ -1030,3 +1030,11 @@ Biome e suite Node 26.7.0 confermano 234 test, typecheck e build.
 Nello screenshot DevTools del dettaglio prodotto il codice CLP era diviso tra
 due righe. Solo l'etichetta del prezzo al dettaglio usa ora l'a capo per parole;
 le altre righe conservano la gestione precedente.
+
+## 2026-12-15T17:45:30Z — WECHAT-010, recupero lettura immagine
+
+Nel dettaglio prodotto un'immagine presente con due caricamenti falliti
+risultava assente e non offriva un nuovo tentativo. La pagina distingue ora
+assenza, lettura, errore recuperabile e indisponibilità. Il retry riguarda il
+solo URL firmato. Le risposte tardive di un'altra versione o di uno scope
+cambiato non aggiornano il dettaglio. Suite locale 237/237 con Node 26.7.0.
