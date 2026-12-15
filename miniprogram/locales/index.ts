@@ -73,6 +73,8 @@ export type TranslationKey =
   | "historyUnavailable"
   | "home"
   | "imageUnavailable"
+  | "imageReadFailed"
+  | "retryImage"
   | "imageAdded"
   | "imageApi"
   | "imageRemoved"
@@ -236,6 +238,8 @@ const translations: Record<LocaleKey, Record<TranslationKey, string>> = {
     history: "Recent activity",
     home: "Home",
     imageUnavailable: "No image",
+    imageReadFailed: "This product image could not be loaded.",
+    retryImage: "Retry image",
     imageAdded: "Image added",
     imageApi: "Image service",
     imageRemoved: "Image removed",
@@ -434,6 +438,8 @@ const translations: Record<LocaleKey, Record<TranslationKey, string>> = {
     history: "Actividad reciente",
     home: "Inicio",
     imageUnavailable: "Sin imagen",
+    imageReadFailed: "No se pudo cargar la imagen del producto.",
+    retryImage: "Reintentar imagen",
     imageAdded: "Imagen añadida",
     imageApi: "Servicio de imágenes",
     imageRemoved: "Imagen eliminada",
@@ -634,6 +640,8 @@ const translations: Record<LocaleKey, Record<TranslationKey, string>> = {
     history: "Attività recente",
     home: "Home",
     imageUnavailable: "Nessuna immagine",
+    imageReadFailed: "Impossibile caricare l’immagine del prodotto.",
+    retryImage: "Ricarica immagine",
     imageAdded: "Immagine aggiunta",
     imageApi: "Servizio immagini",
     imageRemoved: "Immagine rimossa",
@@ -832,6 +840,8 @@ const translations: Record<LocaleKey, Record<TranslationKey, string>> = {
     history: "最近活动",
     home: "首页",
     imageUnavailable: "暂无图片",
+    imageReadFailed: "无法加载商品图片。",
+    retryImage: "重新加载图片",
     imageAdded: "已添加图片",
     imageApi: "图片服务",
     imageRemoved: "已移除图片",

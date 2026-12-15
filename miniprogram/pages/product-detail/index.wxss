@@ -6,3 +6,11 @@
 .card .row{align-items:flex-start;gap:16rpx}.card .row>text{min-width:0;word-break:break-all}.card .row>text:first-child{flex:0 0 34%}.card .row>text:last-child{flex:1;text-align:right}.section-title{word-break:break-all}
 .action-row{flex-wrap:wrap}.action-row button{flex:1 1 180rpx;line-height:1.5;min-width:0;padding:16rpx;white-space:normal}
 .card .row>.price-label{overflow-wrap:anywhere;word-break:normal}
+
+.hero-placeholder {
+  box-sizing: border-box;
+  flex-direction: column;
+  gap: 16rpx;
+  padding: 24rpx;
+  text-align: center;
+}
