@@ -288,9 +288,11 @@ export class MiniSyncCoordinator {
       throw new AuthContractError("backend_temporary");
     }
     if (checkpoint.requiresReconcile) {
+      // Listeners must reload against the fresh cache generation, including any
+      // optional image work continuing after their catalog data is applied.
+      this.#caches.invalidate();
       await this.#notify({ kind: "reconcile", shopId });
       this.#assertContext(context);
-      this.#caches.invalidate();
       watermark = {
         afterId: checkpoint.eventMaxId,
         lastReconciledAt: new Date().toISOString(),
@@ -354,9 +356,9 @@ export class MiniSyncCoordinator {
       }
       if (events.some((event) => event.requiresFullRecovery)) {
         this.clearCurrentWatermark(shopId);
+        this.#caches.invalidate();
         await this.#notify({ kind: "reconcile", shopId });
         this.#assertContext(context);
-        this.#caches.invalidate();
         return true;
       }
       if (events.length > 0) {

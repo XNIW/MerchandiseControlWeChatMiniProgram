@@ -225,6 +225,13 @@ Page({
     }
     holder.scope = JSON.stringify([sessionGeneration, shop.shop_id]);
     const cacheGeneration = app.sensitiveCaches.generation;
+    const contextIsCurrent = () =>
+      holder.mounted !== false &&
+      holder.sequence === sequence &&
+      app.sessionStore.generation === sessionGeneration &&
+      app.sessionStore.load() !== null &&
+      app.sensitiveCaches.generation === cacheGeneration &&
+      app.activeShop?.shop_id === shop.shop_id;
     const pendingFilter = reset ? app.pendingCatalogFilter : null;
     if (pendingFilter) {
       app.pendingCatalogFilter = null;
@@ -303,14 +310,7 @@ Page({
           sort,
           ...(supplierFilterId ? { supplierId: supplierFilterId } : {}),
         });
-        if (
-          pageRuntime(this).sequence !== sequence ||
-          app.sensitiveCaches.generation !== cacheGeneration ||
-          app.sessionStore.load() === null ||
-          app.activeShop?.shop_id !== shop.shop_id
-        ) {
-          return;
-        }
+        if (!contextIsCurrent()) return;
         if (batch.length > pageLimit) throw new Error("catalog_page_invalid");
         rawCount += batch.length;
         for (const product of batch) {
@@ -341,81 +341,24 @@ Page({
         price_text: formatCatalogNumber(product.retail_price),
         thumbnail_url: cachedThumbnail(shop.shop_id, product),
       }));
-      const missing = rows.filter((item) => item.primary_image_version_id && !item.thumbnail_url);
-      const visibleUrls = new Map<string, string>();
-      for (let offset = 0; app.imageClient && offset < missing.length; offset += 16) {
-        const batch = missing.slice(offset, offset + 16);
-        let imageResult: ProductImageReadResult;
-        try {
-          imageResult = await app.imageClient.readUrls(
-            shop.shop_id,
-            batch.flatMap((item) =>
-              item.primary_image_version_id
-                ? [
-                    {
-                      productId: item.product_id,
-                      variant: "thumb" as const,
-                      versionId: item.primary_image_version_id,
-                    },
-                  ]
-                : [],
-            ),
-          );
-        } catch {
-          if (
-            pageRuntime(this).sequence !== sequence ||
-            app.sensitiveCaches.generation !== cacheGeneration ||
-            app.activeShop?.shop_id !== shop.shop_id
-          )
-            return;
-          this.setData({ errorMessage: this.data.text.imageManagementUnavailable });
-          break;
-        }
-        if (
-          pageRuntime(this).sequence !== sequence ||
-          app.sensitiveCaches.generation !== cacheGeneration ||
-          app.sessionStore.load() === null ||
-          app.activeShop?.shop_id !== shop.shop_id
-        ) {
-          return;
-        }
-        for (const image of imageResult.items) {
-          if (image.status === "ready") {
-            imageCache.set(shop.shop_id, image);
-            visibleUrls.set(`${image.productId}:${image.versionId}`, image.signedUrl);
-          }
-        }
-      }
-      const hydrated = rows.map((item) => ({
-        ...item,
-        thumbnail_url:
-          visibleUrls.get(`${item.product_id}:${item.primary_image_version_id}`) ??
-          item.thumbnail_url,
-      }));
-      if (
-        pageRuntime(this).sequence !== sequence ||
-        app.sensitiveCaches.generation !== cacheGeneration ||
-        app.sessionStore.load() === null ||
-        app.activeShop?.shop_id !== shop.shop_id
-      ) {
-        return;
-      }
+      if (!contextIsCurrent()) return;
       const existing = this.data.products;
-      if (forward && hydrated.length === 0) {
-        this.setData({ hasMore: false });
+      if (forward && rows.length === 0) {
+        this.setData({ hasMore: false, loading: false });
+        void this.hydrateThumbnails(shop.shop_id, sessionGeneration, contextIsCurrent);
         return;
       }
       if (replace) {
         // Replacing a shorter result must discard any stale tail. Initialize only the first
         // page before applying bounded patches for the remaining rows.
-        if (existing.length === 0 || existing.length > hydrated.length) {
-          this.setData({ products: hydrated.slice(0, catalogPageSize) });
-          this.patchProductRows(hydrated.slice(catalogPageSize), catalogPageSize);
+        if (existing.length === 0 || existing.length > rows.length) {
+          this.setData({ products: rows.slice(0, catalogPageSize) });
+          this.patchProductRows(rows.slice(catalogPageSize), catalogPageSize);
         } else {
-          this.patchProductRows(hydrated, 0);
+          this.patchProductRows(rows, 0);
         }
       } else {
-        this.patchProductRows(hydrated, existing.length);
+        this.patchProductRows(rows, existing.length);
       }
       const anchors = forward
         ? [...previous, window?.anchor ?? null]
@@ -432,20 +375,89 @@ Page({
         canLoadPrevious: anchors.length > 0,
         hasMore,
         windowFull: this.data.products.length >= catalogWindowSize,
+        loading: false,
       });
       if (forward || backward) wx.pageScrollTo({ duration: 0, selector: "#catalog-results" });
+
+      // Images are optional presentation data. Publish the entire catalog window first so a slow
+      // image service cannot block the rows, prices or pagination. A subsequent refresh cancels
+      // this sequence and includes still-missing images from its own visible window.
+      void this.hydrateThumbnails(shop.shop_id, sessionGeneration, contextIsCurrent);
     } catch (error) {
-      if (
-        pageRuntime(this).sequence !== sequence ||
-        app.sensitiveCaches.generation !== cacheGeneration
-      ) {
-        return;
-      }
+      if (!contextIsCurrent()) return;
       this.setData({ errorMessage: this.data.text[readErrorTranslationKey(error)] });
       if (preserveWindow) throw new Error("catalog_refresh_failed");
     } finally {
-      if (pageRuntime(this).sequence === sequence) {
+      if (holder.mounted !== false && holder.sequence === sequence) {
         this.setData({ loading: false });
+      }
+    }
+  },
+  async hydrateThumbnails(
+    shopId: string,
+    sessionGeneration: number,
+    contextIsCurrent: () => boolean,
+  ) {
+    const holder = pageRuntime(this);
+    if (!contextIsCurrent()) return;
+    try {
+      const missing = this.data.products.filter(
+        (item) =>
+          item.primary_image_version_id &&
+          !item.thumbnail_url &&
+          !holder.imageRetries?.has(
+            `${sessionGeneration}:${shopId}:${item.product_id}:${item.primary_image_version_id}`,
+          ),
+      );
+      for (let offset = 0; app.imageClient && offset < missing.length; offset += 16) {
+        if (!contextIsCurrent()) return;
+        const batch = missing.slice(offset, offset + 16);
+        const imageResult: ProductImageReadResult = await app.imageClient.readUrls(
+          shopId,
+          batch.flatMap((item) =>
+            item.primary_image_version_id
+              ? [
+                  {
+                    productId: item.product_id,
+                    variant: "thumb" as const,
+                    versionId: item.primary_image_version_id,
+                  },
+                ]
+              : [],
+          ),
+        );
+        if (!contextIsCurrent()) return;
+        const requestedVersions = new Map(
+          batch.map((item) => [item.product_id, item.primary_image_version_id]),
+        );
+        const visibleIndexes = new Map(
+          this.data.products.map((item, index) => [item.product_id, index]),
+        );
+        const updates: Record<string, string> = {};
+        for (const image of imageResult.items) {
+          if (
+            image.status !== "ready" ||
+            image.variant !== "thumb" ||
+            requestedVersions.get(image.productId) !== image.versionId
+          )
+            continue;
+          const index = visibleIndexes.get(image.productId);
+          const row = index === undefined ? undefined : this.data.products[index];
+          if (
+            index === undefined ||
+            !row ||
+            row.primary_image_version_id !== image.versionId ||
+            row.thumbnail_url
+          )
+            continue;
+          imageCache.set(shopId, image);
+          updates[`products[${index}].thumbnail_url`] = image.signedUrl;
+        }
+        if (Object.keys(updates).length) this.setData(updates);
+      }
+    } catch {
+      if (contextIsCurrent()) {
+        this.setData({ errorMessage: this.data.text.imageManagementUnavailable });
       }
     }
   },
@@ -489,6 +501,7 @@ Page({
         holder.mounted === false ||
         holder.imageEpoch !== imageEpoch ||
         app.sessionStore.generation !== generation ||
+        app.sessionStore.load() === null ||
         app.sensitiveCaches.generation !== cacheGeneration ||
         app.activeShop?.shop_id !== shop.shop_id
       )
